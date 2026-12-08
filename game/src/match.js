@@ -271,7 +271,7 @@ function checkBallEvents() {
   // keeper catch (a keeper never re-catches his own clearance)
   for (const p of MATCH.players) {
     if (!p.keeper || b.owner || p.noCatch > 0) continue;
-    if (Math.hypot(p.x - b.x, p.z - b.z) < (Math.abs(b.vx) > 14 ? 1.35 : 1.6) && b.y < 2.2 && Math.abs(b.vx) + Math.abs(b.vz) > 3) {
+    if (Math.hypot(p.x - b.x, p.z - b.z) < (Math.abs(b.vx) > 14 ? 1.25 : 1.6) && b.y < 2.2 && Math.abs(b.vx) + Math.abs(b.vz) > 3) {
       b.owner = p; b.vx = b.vz = b.vy = 0;
       p.clearAt = MATCH.clockMin + .04;
       if (MATCH.say && MATCH.clockMin - MATCH.lastShotAt < .12 && MATCH.lastShotTeam !== p.team)
@@ -524,28 +524,41 @@ function keepers(dt) {
     const gx = (p.team === 0 ? -1 : 1) * (PITCH_L / 2);
     let tz = Math.max(-6.5, Math.min(6.5, b.z * .45));
     let effort = .7;
+    // angle cutting: when the carrier closes in, the keeper steps off
+    // his line toward him and shades his side harder
+    let stepOut = 1.2;
+    if (b.owner && b.owner.team !== p.team) {
+      const distOwner = Math.abs(b.owner.x - gx);
+      if (distOwner < 15) {
+        stepOut = 1.2 + (15 - distOwner) * .3;
+        tz = Math.max(-6.5, Math.min(6.5, b.z * .7));
+        effort = 1;
+      }
+    }
     const incoming = Math.abs(b.x - gx) < 16 && Math.abs(b.vx) > 6;
-    if (incoming && Math.abs(b.vx) > 18)
-      p.reactT = Math.max(p.reactT || 0, p.team === 1 ? MATCH.diff.keeperReact : .22);
-    p.reactT = Math.max(0, (p.reactT || 0) - dt);
-    // shot tracking: a loose ball flying at this goal gets read early —
-    // project where it crosses the line and dive for that spot instead
-    // of trailing the ball's current z at half strength. The read is
-    // made once per shot and carries error, like a real keeper's.
+    // shot tracking: a loose ball flying at this goal is read live —
+    // every frame the keeper projects where it crosses the line and
+    // dives for that spot. The reaction beat and the read error are
+    // rolled ONCE per shot (never re-armed mid-flight, or he would
+    // stand frozen for the whole approach); the error decays as the
+    // ball closes in, so he visibly homes onto its true path.
     const toward = !b.owner && ((gx > 0 && b.vx > 6) || (gx < 0 && b.vx < -6));
     if (toward) {
       const tLine = (gx - b.x) / b.vx;
       if (tLine > 0 && tLine < 0.85) {
         if (p.diveFor !== b.shotId) {
           p.diveFor = b.shotId;
-          const zAt = b.z + b.vz * tLine;
-          const errSpread = 5.0 + Math.max(0, (b.shotPower || 28) - 30) * .18;
-          p.diveZ = Math.max(-3.3, Math.min(3.3, zAt + (Math.random() - .5) * errSpread));
+          if (Math.abs(b.vx) > 18)
+            p.reactT = Math.max(p.reactT || 0, p.team === 1 ? MATCH.diff.keeperReact : .22);
+          const errSpread = 2.2 + Math.max(0, (b.shotPower || 28) - 30) * .12;
+          p.diveErr = (Math.random() - .5) * errSpread;
         }
-        tz = p.diveZ;
-        effort = Math.min(1.12, 4.5 / p.speed);   // a dive covers ~4.5 units/s, whoever the keeper is
+        const zAt = b.z + b.vz * tLine;
+        tz = Math.max(-3.3, Math.min(3.3, zAt + (p.diveErr || 0)));
+        effort = Math.min(1.12, 3.9 / p.speed);   // a dive covers ~3.9 units/s, whoever the keeper is
       }
     } else if (incoming) effort = 1;
-    if (p.reactT <= 0) movePlayer(p, gx + (p.team === 0 ? 1.2 : -1.2), tz, dt, effort);
+    p.reactT = Math.max(0, (p.reactT || 0) - dt);
+    if (p.reactT <= 0) movePlayer(p, gx + (p.team === 0 ? stepOut : -stepOut), tz, dt, effort);
   }
 }
