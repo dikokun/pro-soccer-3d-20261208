@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,80 +9,172 @@
 <body>
 <div id="app">
 
-  <!-- ======================= MAIN MENU / TEAM SELECT ======================= -->
+  <!-- ======================= MAIN MENU ======================= -->
   <section id="screen-menu" class="screen">
     <div class="menu-bg"></div>
     <header class="brand">
-      <div class="brand-mark">PS3D</div>
+      <div class="brand-mark">PS</div>
       <div class="brand-text">
         <h1>PRO SOCCER <span>3D</span></h1>
-        <p>CONSOLE EDITION &mdash; WORLD CLUB &amp; NATIONS CUP</p>
+        <p>CONSOLE 3D WEBGL ENGINE</p>
       </div>
-      <div class="brand-live"><span class="dot"></span>LIVE BUILD 2026</div>
+      <div class="brand-live"><span class="dot"></span><span data-i="offline">SIAP OFFLINE</span></div>
+      <div class="lang-toggle">
+        <button id="lang-en">EN</button><button id="lang-id" class="active">ID</button>
+      </div>
     </header>
 
-    <div class="select-wrap">
-      <div class="side-panel" id="panel-home">
-        <div class="side-head home-head">HOME TEAM</div>
-        <div class="tabs">
-          <button class="tab active" data-side="home" data-kind="club">CLUBS</button>
-          <button class="tab" data-side="home" data-kind="nation">NATIONS</button>
-        </div>
-        <div class="team-grid" id="grid-home"></div>
-        <div class="team-card" id="card-home">
-          <div class="card-shirt" id="shirt-home"></div>
-          <div class="card-info">
-            <div class="card-name" id="name-home">—</div>
-            <div class="card-stars" id="stars-home">★★★★★</div>
-            <div class="card-ratings" id="ratings-home"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="versus">
-        <div class="vs-badge">VS</div>
-        <div class="setup-block">
-          <div class="setup-label">FORMATION</div>
-          <div class="chip-row" id="formation-row"></div>
-        </div>
-        <div class="setup-block">
-          <div class="setup-label">TACTIC</div>
-          <div class="chip-row" id="tactic-row"></div>
-        </div>
-        <div class="setup-block">
-          <div class="setup-label">MATCH LENGTH</div>
-          <div class="chip-row" id="length-row"></div>
-        </div>
-        <button id="btn-kickoff">KICK OFF &#9654;</button>
-        <div class="controls-hint">
-          MOVE <b>WASD / Arrows</b> &middot; SPRINT <b>Shift</b> &middot; PASS <b>J</b> &middot;
-          THROUGH <b>K</b> &middot; SHOOT <b>L</b> &middot; SWITCH <b>Q</b> &middot; TACKLE <b>J</b>
-        </div>
-      </div>
-
-      <div class="side-panel" id="panel-away">
-        <div class="side-head away-head">AWAY TEAM</div>
-        <div class="tabs">
-          <button class="tab active" data-side="away" data-kind="club">CLUBS</button>
-          <button class="tab" data-side="away" data-kind="nation">NATIONS</button>
-        </div>
-        <div class="team-grid" id="grid-away"></div>
-        <div class="team-card" id="card-away">
-          <div class="card-shirt" id="shirt-away"></div>
-          <div class="card-info">
-            <div class="card-name" id="name-away">—</div>
-            <div class="card-stars" id="stars-away">★★★★★</div>
-            <div class="card-ratings" id="ratings-away"></div>
-          </div>
-        </div>
+    <div class="hero">
+      <div class="hero-chip" data-i="heroChip">EDISI KONSOL &bull; 100% OFFLINE &bull; 11 VS 11 WEBGL 3D</div>
+      <h2 class="hero-title">PRO SOCCER <span>3D</span></h2>
+      <p class="hero-sub" data-i="heroSub">Rasakan atmosfer sepak bola konsol 100% offline langsung di browser. Pilih klub top Eropa atau tim nasional favorit, atur formasi &amp; susunan pemain, pilih stadion megah, dan menangkan pertandingan!</p>
+      <div class="hero-btns">
+        <button id="btn-play" class="btn-big blue">&#10005; <span data-i="playNow">MAIN SEKARANG (KICK-OFF)</span></button>
+        <button id="btn-pens" class="btn-big gold">&#9679; <span data-i="pensFast">ADU PENALTI CEPAT</span></button>
+        <button id="btn-guide" class="btn-big dark">&#9651; <span data-i="guide">PANDUAN KONTROL</span></button>
       </div>
     </div>
 
     <footer class="menu-foot">
-      <span>22 PLAYERS &middot; LIVE AI &middot; STAMINA &amp; PRESSING</span>
-      <span class="foot-right">KEYBOARD + MOUSE READY</span>
+      <span><b>&#10005;</b> <span data-i="hintPass">Umpan / Ganti (K/X)</span></span>
+      <span><b>&#9679;</b> <span data-i="hintShoot">Tembak (J/Spasi)</span></span>
+      <span><b>R1</b> <span data-i="hintSprint">Lari Cepat (Shift)</span></span>
+      <span class="foot-right">Inline WebGL 3D Engine &bull; 100% Offline &bull; 60 FPS</span>
     </footer>
   </section>
+
+  <!-- ======================= SETUP STEP 1: TEAMS ======================= -->
+  <section id="screen-teams" class="screen hidden">
+    <div class="step-head">
+      <div>
+        <div class="step-kicker"><span data-i="step">Langkah</span> 1 <span data-i="of">dari</span> 3</div>
+        <h2 class="step-title" data-i="pickTeams">PILIH TIM BERTANDING</h2>
+      </div>
+      <div class="step-nav">
+        <button class="btn-nav ghost" id="btn-teams-back">&#9679; <span data-i="back">Kembali</span></button>
+        <button class="btn-nav blue" id="btn-to-stadium"><span data-i="toStadium">Lanjut: Stadion</span> &#10005;</button>
+      </div>
+    </div>
+    <div class="teams-wrap">
+      <div class="side-panel" id="panel-home">
+        <div class="side-head home-head"><span class="tag-p1">P1 &bull; <span data-i="homeSide">TUAN RUMAH</span></span><span id="pick-name-home"></span></div>
+        <div class="tabs">
+          <button class="tab" data-side="home" data-kind="club" data-i="clubs">KLUB</button>
+          <button class="tab active" data-side="home" data-kind="nation" data-i="nations">NEGARA</button>
+        </div>
+        <div class="team-card" id="card-home">
+          <div class="crest" id="crest-home"></div>
+          <div class="card-info">
+            <div class="card-name" id="name-home">—</div>
+            <div class="card-ratings" id="ratings-home"></div>
+          </div>
+          <div class="card-ovr" id="ovr-home"></div>
+        </div>
+        <div class="team-grid" id="grid-home"></div>
+      </div>
+      <div class="side-panel" id="panel-away">
+        <div class="side-head away-head"><span class="tag-cpu">CPU &bull; <span data-i="awaySide">TIM TAMU</span></span><span id="pick-name-away"></span></div>
+        <div class="tabs">
+          <button class="tab" data-side="away" data-kind="club" data-i="clubs">KLUB</button>
+          <button class="tab active" data-side="away" data-kind="nation" data-i="nations">NEGARA</button>
+        </div>
+        <div class="team-card" id="card-away">
+          <div class="crest" id="crest-away"></div>
+          <div class="card-info">
+            <div class="card-name" id="name-away">—</div>
+            <div class="card-ratings" id="ratings-away"></div>
+          </div>
+          <div class="card-ovr" id="ovr-away"></div>
+        </div>
+        <div class="team-grid" id="grid-away"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= SETUP STEP 2: STADIUM + SETTINGS ======================= -->
+  <section id="screen-stadium" class="screen hidden">
+    <div class="step-head">
+      <div>
+        <div class="step-kicker"><span data-i="step">Langkah</span> 2 <span data-i="of">dari</span> 3</div>
+        <h2 class="step-title" data-i="pickStadium">PILIH STADION &amp; PENGATURAN</h2>
+      </div>
+      <div class="step-nav">
+        <button class="btn-nav ghost" id="btn-stadium-back">&#9679; <span data-i="back">Kembali</span></button>
+        <button class="btn-nav blue" id="btn-to-lineup"><span data-i="toLineup">Lanjut: Taktik &amp; Formasi</span> &#10005;</button>
+      </div>
+    </div>
+    <div class="stadium-wrap">
+      <div class="stadium-col">
+        <div class="setup-label" data-i="arenaNote">ARENA PERTANDINGAN 3D (PRATINJAU LANGSUNG DI LATAR)</div>
+        <div class="stadium-grid" id="stadium-grid"></div>
+      </div>
+      <div class="settings-panel">
+        <div class="settings-title" data-i="matchSettings">PENGATURAN PERTANDINGAN</div>
+        <div class="setup-label" data-i="weather">Waktu &amp; Cuaca</div>
+        <div class="chip-row big" id="weather-row"></div>
+        <div class="setup-label" data-i="duration">Durasi Per Babak</div>
+        <div class="chip-row big" id="duration-row"></div>
+        <div class="setup-label" data-i="difficulty">Tingkat Kesulitan AI</div>
+        <div class="chip-row big" id="difficulty-row"></div>
+        <div class="setup-label" data-i="camera">Sudut Kamera 3D</div>
+        <div class="chip-row big" id="camera-row"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= SETUP STEP 3: LINEUP ======================= -->
+  <section id="screen-lineup" class="screen hidden">
+    <div class="step-head">
+      <div>
+        <div class="step-kicker"><span data-i="step">Langkah</span> 3 <span data-i="of">dari</span> 3 &bull; <span data-i="preMatch">Persiapan Pra-Pertandingan</span></div>
+        <h2 class="step-title" data-i="lineupTitle">FORMASI &amp; SUSUNAN PEMAIN</h2>
+      </div>
+      <div class="step-nav">
+        <button class="btn-nav ghost" id="btn-lineup-back">&#9679; <span data-i="back">Kembali</span></button>
+        <button class="btn-nav green" id="btn-kickoff">&#10005; <span data-i="kickoff">MULAI KICK-OFF!</span></button>
+      </div>
+    </div>
+    <div class="lineup-wrap">
+      <div class="lineup-left">
+        <div class="team-card">
+          <div class="crest" id="crest-lineup"></div>
+          <div class="card-info">
+            <div class="card-name" id="name-lineup">—</div>
+            <div class="card-sub" id="formation-name">4-4-2</div>
+          </div>
+        </div>
+        <div class="card-ratings big" id="ratings-lineup"></div>
+        <div class="setup-label" data-i="pickFormation">Pilih Formasi</div>
+        <div class="chip-row" id="formation-row"></div>
+        <div class="setup-label" data-i="mentality">Mentalitas Tim</div>
+        <div class="chip-col" id="tactic-row"></div>
+        <div class="tip-box">&#128161; <b>Tips:</b> <span data-i="lineupTip">Klik pemain di lapangan lalu pemain lain untuk menukar posisi, atau klik pemain cadangan untuk pergantian pemain.</span></div>
+      </div>
+      <div class="lineup-pitch" id="lineup-pitch"></div>
+      <div class="lineup-right">
+        <div class="bench-head"><span><span data-i="bench">PEMAIN CADANGAN</span> (5)</span><span class="bench-note" data-i="clickSwap">Klik pemain untuk tukar</span></div>
+        <div class="bench-list" id="bench-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= GUIDE MODAL ======================= -->
+  <div id="guide-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2 data-i="guideTitle">PANDUAN KONTROL KONSOL</h2>
+      <div class="guide-grid">
+        <div><b data-i="gMove">Gerak &amp; Arah</b><p><kbd>WASD</kbd> / <kbd>&#8592;&#8593;&#8595;&#8594;</kbd> — <span data-i="gMoveD">menggiring bola &amp; mengarahkan umpan/tembakan.</span></p></div>
+        <div><b data-i="gSprint">Lari Cepat (Sprint)</b><p><kbd>Shift</kbd> — <span data-i="gSprintD">berlari lebih cepat (menguras stamina).</span></p></div>
+        <div><b data-i="gPass">Umpan / Ganti Pemain</b><p><kbd>K</kbd>/<kbd>X</kbd> — <span data-i="gPassD">umpan datar ke rekan terdekat yang bebas; saat bertahan jadi tekel.</span></p></div>
+        <div><b data-i="gShoot">Tembak / Sapu</b><p><kbd>J</kbd>/<kbd>Spasi</kbd> — <span data-i="gShootD">tahan untuk mengisi Power Bar, lepas untuk menembak keras!</span></p></div>
+        <div><b data-i="gThrough">Terobosan / Tekel</b><p><kbd>L</kbd>/<kbd>C</kbd> — <span data-i="gThroughD">umpan terobosan ke ruang kosong di depan rekan.</span></p></div>
+        <div><b data-i="gLob">Umpan Lambung</b><p><kbd>U</kbd> — <span data-i="gLobD">umpan melambung jauh melewati lawan.</span></p></div>
+        <div><b data-i="gSwitch">Ganti Pemain</b><p><kbd>Q</kbd>/<kbd>E</kbd> — <span data-i="gSwitchD">pindah kontrol ke pemain terdekat dengan bola.</span></p></div>
+        <div><b data-i="gPause">Jeda</b><p><kbd>P</kbd>/<kbd>Esc</kbd> — <span data-i="gPauseD">buka menu jeda: taktik, pergantian, kamera, bahasa.</span></p></div>
+      </div>
+      <button class="btn-big blue" id="btn-guide-close" data-i="gotIt">MENGERTI</button>
+    </div>
+  </div>
 
   <!-- ======================= MATCH ======================= -->
   <section id="screen-match" class="screen hidden">
@@ -96,26 +188,95 @@
         <div class="sb-clock"><span id="sb-half">1ST</span><span id="sb-clock">00:00</span></div>
       </div>
 
+      <div id="ticker" class="hidden"></div>
+
       <div id="banner" class="hidden">
         <div id="banner-title">GOAL!</div>
         <div id="banner-sub"></div>
       </div>
 
       <div id="player-tag">
-        <div id="tag-name">—</div>
+        <div class="tag-head"><span id="tag-no">9</span><div>
+          <div id="tag-name">—</div>
+          <div id="tag-sub">FW &bull; OVR 88</div>
+        </div></div>
+        <div class="tag-label"><span>STAMINA</span><span id="tag-stamina-pct">100%</span></div>
         <div class="tag-bar"><div id="tag-stamina"></div></div>
-        <div class="tag-bar power hidden" id="tag-power-wrap"><div id="tag-power"></div></div>
+        <div class="tag-label"><span data-i="shotPower">KEKUATAN TEMBAKAN</span></div>
+        <div class="tag-bar power"><div id="tag-power"></div></div>
       </div>
 
-      <div id="match-hint">J PASS &middot; K THROUGH &middot; L SHOOT &middot; SHIFT SPRINT</div>
-      <button id="btn-pause">II</button>
+      <canvas id="radar" width="176" height="118"></canvas>
+
+      <div id="match-hint">
+        <span><b>K</b> <span data-i="hPass">Umpan</span></span><span><b>J</b> <span data-i="hShoot">Tembak</span></span>
+        <span><b>L</b> <span data-i="hThrough">Terobosan</span></span><span><b>U</b> <span data-i="hLob">Lambung</span></span>
+        <span class="hint-dim">Shift: <span data-i="hSprint">Lari</span> &bull; Q/E: <span data-i="hSwitch">Ganti</span></span>
+      </div>
+      <button id="btn-pause">II <span data-i="pause">Jeda</span> (P)</button>
+    </div>
+
+    <div id="ht-panel" class="hidden">
+      <div class="pause-card wide">
+        <h2>HALF-TIME</h2>
+        <div class="ht-score" id="ht-score">0 - 0</div>
+        <div class="result-stats" id="ht-stats"></div>
+        <div class="tip-box">&#128161; <b>Tip:</b> <span data-i="htTip">Tukar posisi / buat pergantian pemain dari menu jeda babak kedua.</span></div>
+        <button id="btn-ht-continue" class="btn-big blue" data-i="secondHalf">LANJUT BABAK 2 &#9654;</button>
+      </div>
     </div>
 
     <div id="pause-menu" class="hidden">
       <div class="pause-card">
-        <h2>PAUSED</h2>
-        <button id="btn-resume">RESUME</button>
-        <button id="btn-quit">QUIT TO MENU</button>
+        <h2 data-i="paused">PERTANDINGAN DIJEDA</h2>
+        <div class="pause-sub">PRO SOCCER 3D — OFFLINE EDITION</div>
+        <button id="btn-resume">&#9654; <span data-i="resume">LANJUTKAN PERTANDINGAN</span></button>
+        <button id="btn-tactics">&#128203; <span data-i="tactics">TAKTIK &amp; PERGANTIAN PEMAIN</span></button>
+        <button id="btn-camera">&#127909; <span data-i="cameraBtn">GANTI SUDUT KAMERA</span>: <span id="camera-name">TV</span></button>
+        <button id="btn-lang">&#127760; <span data-i="langBtn">Bahasa</span>: <span id="lang-name">Indonesia (ID)</span></button>
+        <button id="btn-restart">&#128260; <span data-i="restart">ULANGI PERTANDINGAN</span></button>
+        <button id="btn-quit">&#128682; <span data-i="quit">KELUAR KE MENU UTAMA</span></button>
+      </div>
+    </div>
+
+    <div id="tactics-panel" class="hidden">
+      <div class="pause-card wide">
+        <h2 data-i="tactics">TAKTIK &amp; PERGANTIAN PEMAIN</h2>
+        <div class="setup-label" data-i="pickFormation">Pilih Formasi</div>
+        <div class="chip-row" id="tp-formations"></div>
+        <div class="setup-label" data-i="mentality">Mentalitas Tim</div>
+        <div class="chip-row" id="tp-tactics"></div>
+        <div class="subs-wrap">
+          <div>
+            <div class="setup-label" data-i="onPitch">DI LAPANGAN (klik untuk pilih)</div>
+            <div class="sub-list" id="tp-out"></div>
+          </div>
+          <div>
+            <div class="setup-label" data-i="bench">PEMAIN CADANGAN</div>
+            <div class="sub-list" id="tp-in"></div>
+          </div>
+        </div>
+        <button id="btn-tactics-close" class="btn-big blue" data-i="done">SELESAI</button>
+      </div>
+    </div>
+
+    <div id="shoot-ui" class="hidden">
+      <div class="shoot-card">
+        <div class="shoot-title" data-i="shootout">ADU PENALTI</div>
+        <div class="shoot-dots" id="shoot-dots"></div>
+        <div class="shoot-prompt" id="shoot-prompt">—</div>
+        <div class="shoot-score" id="shoot-score">0 - 0</div>
+        <div class="shoot-btns">
+          <button data-dir="-1">&#11013; <span data-i="left">KIRI</span> (A)</button>
+          <button data-dir="0">&#11014; <span data-i="center">TENGAH</span> (W)</button>
+          <button data-dir="1"><span data-i="right">KANAN</span> (D) &#10145;</button>
+        </div>
+        <div class="shoot-msg" id="shoot-msg"></div>
+        <div class="shoot-done hidden" id="shoot-done">
+          <div class="shoot-winner" id="shoot-winner"></div>
+          <button id="btn-shoot-again" class="btn-big gold" data-i="rematch">MAIN LAGI</button>
+          <button id="btn-shoot-menu" class="btn-big dark" data-i="toMenu">MENU UTAMA</button>
+        </div>
       </div>
     </div>
   </section>
@@ -133,8 +294,9 @@
       <div class="result-verdict" id="result-verdict">—</div>
       <ul class="scorer-list" id="scorer-list"></ul>
       <div class="result-stats" id="result-stats"></div>
-      <button id="btn-again">PLAY AGAIN</button>
-      <button id="btn-menu" class="ghost">MAIN MENU</button>
+      <button id="btn-pens-ft" class="hidden">&#9917; <span data-i="pensDecide">TENTUKAN LEWAT ADU PENALTI</span></button>
+      <button id="btn-again" data-i="playAgain">MAIN LAGI</button>
+      <button id="btn-menu" class="ghost" data-i="toMenu">MENU UTAMA</button>
     </div>
   </section>
 
@@ -145,6 +307,7 @@
 <script src="src/pitch.js"></script>
 <script src="src/players.js"></script>
 <script src="src/match.js"></script>
+<script src="src/shootout.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/main.js"></script>
 </body>

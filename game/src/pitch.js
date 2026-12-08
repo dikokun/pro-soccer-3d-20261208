@@ -1,12 +1,20 @@
 /* The stadium: striped pitch, painted markings, goals with nets, ad
-   boards, tiered stands and floodlights — one static batch. */
+   boards, tiered stands and floodlights — one static batch, rebuilt per
+   stadium + weather choice. */
 'use strict';
 
 const PITCH_L = 105, PITCH_W = 68;
 
-function buildPitch(batch) {
-  const grassA = hexColor('#2e9e4f'), grassB = hexColor('#279146');
-  const apron = hexColor('#1d7038'), lineC = hexColor('#f4f7f2');
+function shade(hex, f) {
+  const c = hexColor(hex);
+  return [Math.min(1, c[0] * f), Math.min(1, c[1] * f), Math.min(1, c[2] * f)];
+}
+
+function buildPitch(batch, stadiumIdx = 0, weatherKey = 'night') {
+  const stadium = STADIUMS[stadiumIdx] || STADIUMS[0];
+  const wth = WEATHERS[weatherKey] || WEATHERS.night;
+  const grassA = hexColor(wth.grassA), grassB = hexColor(wth.grassB);
+  const apron = shade(wth.grassB, .72), lineC = hexColor('#f4f7f2');
 
   // mowing stripes along the length
   const bands = 14, bandW = (PITCH_L + 16) / bands;
@@ -17,6 +25,8 @@ function buildPitch(batch) {
   // apron frame beyond the stripes
   batch.box(mat4Translate(0, -0.09, (PITCH_W + 16) / 2 + 3), PITCH_L + 40, 0.1, 6, apron);
   batch.box(mat4Translate(0, -0.09, -((PITCH_W + 16) / 2 + 3)), PITCH_L + 40, 0.1, 6, apron);
+
+  if (stadium.kind === 'track') buildTrack(batch);
 
   const paint = (x, z, w, d) => batch.box(mat4Translate(x, 0.012, z), w, 0.025, d, lineC);
   const hl = PITCH_L / 2, hw = PITCH_W / 2;
@@ -45,7 +55,20 @@ function buildPitch(batch) {
     buildGoal(batch, gx, s);
   }
 
-  buildSurround(batch);
+  buildSurround(batch, stadium, wth);
+}
+
+/* Gelora Nusantara: a brick-red athletics track rings the pitch. */
+function buildTrack(batch) {
+  const track = hexColor('#9c3a2e'), lane = hexColor('#c8beb4');
+  const innerL = PITCH_L / 2 + 5.5, innerW = PITCH_W / 2 + 5.5;
+  const ringW = 7;
+  for (const s of [-1, 1]) {
+    batch.box(mat4Translate(0, -0.03, s * (innerW + ringW / 2)), (innerL + ringW) * 2, 0.06, ringW, track);
+    batch.box(mat4Translate(s * (innerL + ringW / 2), -0.03, 0), ringW, 0.06, innerW * 2, track);
+    batch.box(mat4Translate(0, 0.005, s * (innerW + 1.2)), (innerL + ringW) * 2, 0.02, .18, lane);
+    batch.box(mat4Translate(0, 0.005, s * (innerW + ringW - 1.2)), (innerL + ringW) * 2, 0.02, .18, lane);
+  }
 }
 
 function buildGoal(batch, gx, s) {
@@ -63,36 +86,74 @@ function buildGoal(batch, gx, s) {
   batch.box(m(s * D, .02, 0), .05, .04, W, net);
 }
 
-function buildSurround(batch) {
+const STAND_COLORS = {
+  track: ['#6d1d22', '#83302f'],
+  steep: ['#17335e', '#22467c'],
+  canopy: ['#1d2f38', '#2a4350'],
+  arch: ['#202836', '#2c3646'],
+};
+
+function buildSurround(batch, stadium, wth) {
+  const far = stadium.kind === 'track' ? 8 : 0;
+  const tiers = stadium.kind === 'steep' ? 8 : 6;
   const boardCols = ['#0b6fe0', '#e8ecf2', '#101d33', '#ffc233', '#0b6fe0', '#e8ecf2', '#c8102e', '#101d33'];
-  const dist = PITCH_W / 2 + 9, lenD = PITCH_L / 2 + 9;
+  const dist = PITCH_W / 2 + 9 + far, lenD = PITCH_L / 2 + 9 + far;
   let bi = 0;
   for (const s of [-1, 1]) {
     for (let i = 0; i < 8; i++) {
       const x = -PITCH_L / 2 + (i + .5) * (PITCH_L / 8);
-      batch.box(mat4Translate(x, .55, s * dist), PITCH_L / 8 - .15, 1.1, .3, hexColor(boardCols[bi++ % boardCols.length]));
+      batch.box(mat4Translate(x, .55, s * dist), PITCH_L / 8 - .15, 1.1, .3, shade(boardCols[bi++ % boardCols.length], wth.dim));
     }
     for (let i = 0; i < 5; i++) {
       const z = -PITCH_W / 2 + (i + .5) * (PITCH_W / 5);
-      batch.box(mat4Translate(s * lenD, .55, z), .3, 1.1, PITCH_W / 5 - .15, hexColor(boardCols[bi++ % boardCols.length]));
+      batch.box(mat4Translate(s * lenD, .55, z), .3, 1.1, PITCH_W / 5 - .15, shade(boardCols[bi++ % boardCols.length], wth.dim));
     }
   }
-  // tiered stands: stepped dark banks with a coloured seat row rhythm
-  const standA = hexColor('#131f36'), standB = hexColor('#182a4a');
+  // tiered stands: stepped banks, palette per stadium
+  const [sA, sB] = STAND_COLORS[stadium.kind] || STAND_COLORS.arch;
+  const standA = shade(sA, wth.dim), standB = shade(sB, wth.dim);
   for (const s of [-1, 1]) {
-    for (let r = 0; r < 6; r++) {
+    for (let r = 0; r < tiers; r++) {
       batch.box(mat4Translate(0, 1.6 + r * 1.5, s * (dist + 3 + r * 2.2)),
-        PITCH_L + 34, 1.5, 2.6, r % 2 ? standA : standB);
+        PITCH_L + 34 + far * 2, 1.5, 2.6, r % 2 ? standA : standB);
       batch.box(mat4Translate(s * (lenD + 3 + r * 2.2), 1.6 + r * 1.5, 0),
-        2.6, 1.5, PITCH_W + 30, r % 2 ? standB : standA);
+        2.6, 1.5, PITCH_W + 30 + far * 2, r % 2 ? standB : standA);
     }
     // roof line
-    batch.box(mat4Translate(0, 11.6, s * (dist + 15)), PITCH_L + 40, .5, 7, hexColor('#0a1424'));
+    batch.box(mat4Translate(0, 1.6 + tiers * 1.5 + .6, s * (dist + 3 + tiers * 2.2)), PITCH_L + 40 + far * 2, .5, 7, shade('#0a1424', wth.dim));
   }
+  if (stadium.kind === 'canopy') {
+    // a curved canopy ring floating over both long stands
+    const can = shade('#3d5a68', wth.dim);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 9; i++) {
+        const x = -PITCH_L / 2 + (i + .5) * (PITCH_L / 9);
+        const lift = Math.sin((i + .5) / 9 * Math.PI) * 1.6;
+        batch.box(mat4Translate(x, 13.4 + lift, s * (dist + 8)), PITCH_L / 9 + .4, .35, 13, can);
+      }
+    }
+  }
+  if (stadium.kind === 'arch') buildArch(batch, wth);
   // floodlight pylons
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x = sx * (PITCH_L / 2 + 13), z = sz * (PITCH_W / 2 + 15);
-    batch.box(mat4Translate(x, 8, z), .5, 16, .5, hexColor('#26314a'));
+    const x = sx * (PITCH_L / 2 + 13 + far), z = sz * (PITCH_W / 2 + 15 + far);
+    batch.box(mat4Translate(x, 8, z), .5, 16, .5, shade('#26314a', wth.dim));
     batch.box(mat4Translate(x, 16.4, z), 3.4, 1.8, .3, hexColor('#fdfdf4'));
   }
+}
+
+/* Wembley: one great steel arc over the north end, built from segments. */
+function buildArch(batch, wth) {
+  const steel = shade('#aeb9c6', Math.max(.55, wth.dim));
+  const cx = -(PITCH_L / 2 + 20), R = 37, segs = 16;
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI, a1 = ((i + 1) / segs) * Math.PI;
+    const am = (a0 + a1) / 2;
+    const y = Math.sin(am) * R, z = Math.cos(am) * R;
+    const len = 2 * R * Math.sin(Math.PI / segs / 2) + .6;
+    const m = mat4Multiply(mat4Translate(cx, y, z), mat4RotateX(-am));
+    batch.box(m, 1.1, len, 1.1, steel);
+  }
+  for (const s of [-1, 1])
+    batch.box(mat4Translate(cx, 2, s * (R + 1)), 3.2, 4, 3.2, shade('#39424f', wth.dim));
 }

@@ -4,7 +4,7 @@
 'use strict';
 
 const INPUT = { up: 0, down: 0, left: 0, right: 0, sprint: 0,
-  pass: false, through: false, shootHeld: false, shootReleased: false, switchP: false };
+  pass: false, through: false, lob: false, shootHeld: false, shootReleased: false, switchP: false };
 
 const MATCH = {
   state: 'idle',            // play | kickoff | goal | halftime | fulltime
@@ -14,11 +14,13 @@ const MATCH = {
   score: [0, 0],
   scorers: [],
   shots: [0, 0], onTarget: [0, 0], possTicks: [0, 0],
-  players: [], ball: null,
+  players: [], bench: { 0: [], 1: [] }, ball: null,
   activeIdx: 9,             // home player under control
   charge: 0, charging: false,
   homeTeam: null, awayTeam: null, formation: '4-4-2', tactic: 'Balanced',
-  onGoal: null, onEnd: null, onTick: null,
+  difficulty: 'pro', diff: DIFFICULTIES.pro,
+  htHold: false, htResume: false, drew: false, lastShotAt: -9,
+  onGoal: null, onEnd: null, onTick: null, say: null,
   crowdMood: 0,
 };
 
@@ -34,25 +36,57 @@ function formationSpots(teamIdx, formation, tactic) {
   });
 }
 
-function makeSquad(teamIdx, teamData, formation, tactic) {
+function makePlayer(teamIdx, teamData, spot, slot, sp) {
+  return {
+    team: teamIdx, idx: slot, keeper: sp.pos === 'GK',
+    name: sp.name, no: sp.no, pos: sp.pos, ovr: sp.ovr,
+    homeX: spot.x, homeZ: spot.z,
+    x: spot.x, z: spot.z, face: teamIdx === 0 ? 0 : Math.PI,
+    run: Math.random() * 6, moving: false,
+    speed: (4.2 + sp.ovr * .024) * (sp.pos === 'GK' ? .92 : 1)
+      * (teamIdx === 1 ? MATCH.diff.aiSpeed : 1),
+    stamina: 1, skin: SKIN_TONES[(slot + teamIdx * 2) % SKIN_TONES.length],
+    hair: HAIR[(slot * 2 + teamIdx) % HAIR.length],
+    kit: teamData, cool: 0, protect: 0,
+  };
+}
+
+/* Build the XI + bench for one side from its squad and formation. */
+function makeSquad(teamIdx, teamData, formation, tactic, xiBench) {
   const spots = formationSpots(teamIdx, formation, tactic);
-  const squad = [];
-  for (let i = 0; i < 11; i++) {
-    const roleBand = i === 0 ? 'def' : i <= 4 ? 'def' : i <= 7 ? 'mid' : 'att';
-    const rating = teamData[roleBand] || teamData.mid;
-    squad.push({
-      team: teamIdx, idx: i, keeper: i === 0,
-      name: PLAYER_NAMES[(teamIdx * 13 + i * 3) % PLAYER_NAMES.length] + ' ' + (i + 1),
-      homeX: spots[i].x, homeZ: spots[i].z,
-      x: spots[i].x, z: spots[i].z, face: teamIdx === 0 ? 0 : Math.PI,
-      run: Math.random() * 6, moving: false,
-      speed: (4.6 + rating / 55 + Math.random() * .5) * (i === 0 ? .92 : 1),
-      stamina: 1, skin: SKIN_TONES[(i + teamIdx * 2) % SKIN_TONES.length],
-      hair: HAIR[(i * 2 + teamIdx) % HAIR.length],
-      kit: teamData, cool: 0, protect: 0,
-    });
-  }
-  return squad;
+  const squad = buildSquad(teamData);
+  const { xi, bench } = xiBench || pickXI(teamData, formation);
+  return {
+    players: xi.map((si, slot) => makePlayer(teamIdx, teamData, spots[slot], slot, squad[si])),
+    bench: bench.map(si => {
+      const sp = squad[si];
+      return { ...makePlayer(teamIdx, teamData, { x: 0, z: 0 }, 0, sp), squadIdx: si };
+    }),
+  };
+}
+
+/* A substitution: the bench man takes the starter's exact slot and spot. */
+function makeSub(team, outP, benchP) {
+  const arrIdx = MATCH.players.indexOf(outP);
+  if (arrIdx < 0) return false;
+  benchP.idx = outP.idx; benchP.keeper = outP.keeper;
+  benchP.homeX = outP.homeX; benchP.homeZ = outP.homeZ;
+  benchP.x = outP.x; benchP.z = outP.z; benchP.face = outP.face;
+  benchP.stamina = 1; benchP.cool = 0; benchP.protect = 0;
+  MATCH.players[arrIdx] = benchP;
+  const bIdx = MATCH.bench[team].indexOf(benchP);
+  if (bIdx >= 0) MATCH.bench[team][bIdx] = outP;
+  if (MATCH.controlled === outP) { MATCH.controlled = benchP; MATCH.activeIdx = arrIdx; }
+  if (MATCH.say) MATCH.say('sub', { in: benchP, out: outP });
+  return true;
+}
+
+/* Re-shape one side to a new formation, same players, new home spots. */
+function applyFormation(team, formation) {
+  const spots = formationSpots(team, formation, MATCH.tactic);
+  const mine = MATCH.players.filter(p => p.team === team);
+  mine.forEach((p, i) => { if (spots[i]) { p.homeX = spots[i].x; p.homeZ = spots[i].z; } });
+  if (team === 0) MATCH.formation = formation;
 }
 
 function resetPositions(kickTeam) {
@@ -74,20 +108,25 @@ function resetPositions(kickTeam) {
       Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]);
 }
 
-function startMatch(homeTeam, awayTeam, formation, tactic, lengthSec) {
+function startMatch(homeTeam, awayTeam, opts) {
+  const o = opts || {};
   MATCH.homeTeam = homeTeam; MATCH.awayTeam = awayTeam;
-  MATCH.formation = formation; MATCH.tactic = tactic;
-  MATCH.lengthSec = lengthSec;
+  MATCH.formation = o.formation || '4-4-2'; MATCH.tactic = o.tactic || 'Balanced';
+  MATCH.lengthSec = o.lengthSec || 360;
+  MATCH.difficulty = o.difficulty || 'pro';
+  MATCH.diff = DIFFICULTIES[MATCH.difficulty] || DIFFICULTIES.pro;
   MATCH.clockMin = 0; MATCH.half = 1;
   MATCH.score = [0, 0]; MATCH.scorers = [];
   MATCH.shots = [0, 0]; MATCH.onTarget = [0, 0]; MATCH.possTicks = [0, 0];
-  MATCH.players = [
-    ...makeSquad(0, homeTeam, formation, tactic),
-    ...makeSquad(1, awayTeam, formation, TACTIC_AI_PICK()),
-  ];
+  MATCH.drew = false; MATCH.lastShotAt = -9; MATCH.htResume = false;
+  const homeSide = makeSquad(0, homeTeam, MATCH.formation, MATCH.tactic, o.homeXI || null);
+  const awaySide = makeSquad(1, awayTeam, MATCH.formation, TACTIC_AI_PICK(), null);
+  MATCH.players = [...homeSide.players, ...awaySide.players];
+  MATCH.bench = { 0: homeSide.bench, 1: awaySide.bench };
   MATCH.ball = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, owner: null, spin: 0 };
   MATCH.state = 'kickoff'; MATCH.stateT = 1.2;
   resetPositions(0);
+  if (MATCH.say) MATCH.say('kickoff', {});
 }
 
 function TACTIC_AI_PICK() {
@@ -175,6 +214,14 @@ function passTo(from, mate, lead) {
   from.afterPass = 2;
 }
 
+function lobTo(from, mate) {
+  const d = Math.hypot(mate.x - from.x, mate.z - from.z);
+  kickBall(from, mate.x, mate.z, Math.min(30, 12 + d * .75), 6.5);
+  MATCH.lastPasser = from;
+  MATCH.ball.intended = mate;
+  from.afterPass = 2;
+}
+
 function shootAt(from, team) {
   const gx = (team === 0 ? 1 : -1) * (PITCH_L / 2);
   // finishers aim for the far corner, away from the keeper's side
@@ -184,7 +231,8 @@ function shootAt(from, team) {
   const power = 24 + Math.random() * 8 + (MATCH.charging ? MATCH.charge * 9 : 0);
   kickBall(from, gx, gz, power, 1 + Math.random() * 2 + (MATCH.charging ? MATCH.charge * 2 : 0));
   MATCH.shots[team]++; MATCH.onTarget[team]++;
-  MATCH.lastShotTeam = team;
+  MATCH.lastShotTeam = team; MATCH.lastShotAt = MATCH.clockMin;
+  if (MATCH.say && Math.random() < .5) MATCH.say('chance', { p: from });
 }
 
 function goalScored(team) {
@@ -193,6 +241,7 @@ function goalScored(team) {
   MATCH.scorers.push({ team, name: scorer ? scorer.name : '—', min: Math.floor(MATCH.clockMin) + 1 });
   MATCH.state = 'goal'; MATCH.stateT = 3.4; MATCH.crowdMood = 1;
   crowdSwell(); whistle(2);
+  if (MATCH.say) MATCH.say('goal', { p: scorer, team });
   if (MATCH.onGoal) MATCH.onGoal(team, scorer);
 }
 
@@ -220,6 +269,8 @@ function checkBallEvents() {
     if (Math.hypot(p.x - b.x, p.z - b.z) < 1.6 && b.y < 2.2 && Math.abs(b.vx) + Math.abs(b.vz) > 3) {
       b.owner = p; b.vx = b.vz = b.vy = 0;
       p.clearAt = MATCH.clockMin + .04;
+      if (MATCH.say && MATCH.clockMin - MATCH.lastShotAt < .12 && MATCH.lastShotTeam !== p.team)
+        MATCH.say('save', { p });
     }
   }
 }
@@ -238,6 +289,8 @@ function updateMatch(dt) {
   MATCH.crowdMood = Math.max(0, MATCH.crowdMood - dt * .3);
 
   if (MATCH.state === 'goal' || MATCH.state === 'halftime') {
+    if (MATCH.state === 'halftime' && MATCH.htHold && !MATCH.htResume) return;
+    MATCH.htResume = false;
     MATCH.stateT -= dt;
     if (MATCH.stateT <= 0) {
       if (MATCH.state === 'goal') {
@@ -265,6 +318,7 @@ function updateMatch(dt) {
   }
   if (MATCH.clockMin >= 90) {
     MATCH.clockMin = 90; MATCH.state = 'fulltime';
+    MATCH.drew = MATCH.score[0] === MATCH.score[1];
     whistle(3);
     if (MATCH.onEnd) MATCH.onEnd();
     return;
@@ -333,6 +387,8 @@ function controlHome(dt) {
       const mate = bestPassTarget(p, false); if (mate) passTo(p, mate, 1.2); }
     else if (INPUT.through) { INPUT.through = false;
       const mate = bestPassTarget(p, true); if (mate) passTo(p, mate, 4.5); }
+    else if (INPUT.lob) { INPUT.lob = false;
+      const mate = bestPassTarget(p, false); if (mate) lobTo(p, mate); }
     if (INPUT.shootHeld) { MATCH.charging = true; MATCH.charge = Math.min(1, MATCH.charge + dt * 1.6); }
     if (INPUT.shootReleased) {
       INPUT.shootReleased = false;
@@ -399,7 +455,7 @@ function driveTeam(dt, team, defendingOnly) {
         else movePlayer(p, p.homeX, p.homeZ, dt, .6);
         if (Math.hypot(p.x - b.owner.x, p.z - b.owner.z) < 1.3 && p.cool <= 0 && !(b.owner.protect > 0)) {
           p.cool = .3;
-          if (Math.random() < .32) { b.owner.cool = .9; b.owner = null;
+          if (Math.random() < (team === 1 ? MATCH.diff.tackle : .32)) { b.owner.cool = .9; b.owner = null;
             b.vx = (p.team === 0 ? 1 : -1) * (2 + Math.random() * 2); b.vz = (Math.random() - .5) * 3; }
           else p.cool = 1.6;
         }
@@ -432,7 +488,7 @@ function aiCarry(p, dt) {
     const d = Math.hypot(o.x - p.x, o.z - p.z);
     if (d < pd) { pd = d; presser = o; }
   }
-  if (distGoal < 26 && Math.random() < .8) { shootAt(p, team); return; }
+  if (distGoal < MATCH.diff.shootRange && Math.random() < .8) { shootAt(p, team); return; }
   if (pd < 2.6 || Math.random() < .006) {
     const mates = MATCH.players.filter(m => m.team === team && m !== p && !m.keeper);
     mates.sort((a, c) => ((c.x - p.x) * (team === 0 ? 1 : -1)) - ((a.x - p.x) * (team === 0 ? 1 : -1)));
@@ -463,7 +519,8 @@ function keepers(dt) {
     const gx = (p.team === 0 ? -1 : 1) * (PITCH_L / 2);
     const tz = Math.max(-6.5, Math.min(6.5, b.z * .45));
     const incoming = Math.abs(b.x - gx) < 16 && Math.abs(b.vx) > 6;
-    if (incoming && Math.abs(b.vx) > 18) p.reactT = Math.max(p.reactT || 0, .22);
+    if (incoming && Math.abs(b.vx) > 18)
+      p.reactT = Math.max(p.reactT || 0, p.team === 1 ? MATCH.diff.keeperReact : .22);
     p.reactT = Math.max(0, (p.reactT || 0) - dt);
     if (p.reactT <= 0) movePlayer(p, gx + (p.team === 0 ? 1.2 : -1.2), tz, dt, incoming ? 1 : .7);
   }

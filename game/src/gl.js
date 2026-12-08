@@ -124,6 +124,7 @@ class Renderer {
     this.aCol = gl.getAttribLocation(prog, 'aCol');
     this.uMVP = gl.getUniformLocation(prog, 'uMVP');
     this.buffer = gl.createBuffer();
+    this.sky = [0.02, 0.05, 0.03];
     gl.enable(gl.DEPTH_TEST);
   }
   resize() {
@@ -136,7 +137,7 @@ class Renderer {
   }
   frame(mvp, batches) {
     const gl = this.gl;
-    gl.clearColor(0.02, 0.05, 0.03, 1);
+    gl.clearColor(this.sky[0], this.sky[1], this.sky[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(this.uMVP, false, mvp);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);

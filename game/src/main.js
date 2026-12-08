@@ -1,5 +1,5 @@
-/* Boot: renderer, broadcast camera, the frame loop, and the ?shot=
-   states the screenshots are taken from (start / play / end, seeded). */
+/* Boot: renderer, cameras, weather (sky + rain), the frame loop, and
+   the ?shot= states the screenshots are taken from (start/play/end). */
 'use strict';
 
 const params = new URLSearchParams(location.search);
@@ -14,26 +14,59 @@ if (params.has('seed')) {
   };
 }
 
+/* Scene choices shared with ui.js: which stadium, weather, camera. */
+const SCENE = { stadium: 0, weather: 'night', camera: 'tv' };
+
 let renderer = null, pitchBatch = null, frameBatch = null, rafId = null, lastTs = 0;
 
 function cameraMVP(aspect) {
   const b = MATCH.ball || { x: 0, z: 0 };
   const bx = Math.max(-34, Math.min(34, b.x)), bz = Math.max(-16, Math.min(16, b.z));
   const proj = mat4Perspective(0.62, aspect, 0.5, 500);
-  const view = mat4LookAt([bx * .5, 27, 41], [bx * .8, 0, bz * .3], [0, 1, 0]);
-  return mat4Multiply(proj, view);
+  let eye, target;
+  if (SCENE.camera === 'dynamic') {
+    eye = [bx * .62, 16, 27]; target = [bx * .9, 0, bz * .45];
+  } else if (SCENE.camera === 'close') {
+    eye = [bx * .7 - 6, 7.5, 19]; target = [bx + 6, .5, bz * .5];
+  } else {
+    eye = [bx * .5, 27, 41]; target = [bx * .8, 0, bz * .3];
+  }
+  return mat4Multiply(proj, mat4LookAt(eye, target, [0, 1, 0]));
+}
+
+/* Rain: 240 streaks cycling over the pitch, only in the rain weather. */
+const RAIN = [];
+for (let i = 0; i < 240; i++)
+  RAIN.push({ x: (Math.random() - .5) * 130, y: Math.random() * 22, z: (Math.random() - .5) * 95, s: 19 + Math.random() * 9 });
+const rainBatch = new Batch();
+function drawRain(dt) {
+  rainBatch.clear();
+  const col = hexColor('#b9d6e8');
+  for (const d of RAIN) {
+    d.y -= d.s * dt;
+    if (d.y < 0) { d.y = 22; d.x = (Math.random() - .5) * 130; d.z = (Math.random() - .5) * 95; }
+    rainBatch.box(mat4Translate(d.x, d.y, d.z), .035, 1.15, .035, col);
+  }
+  return rainBatch;
 }
 
 function drawScene() {
   const aspect = renderer.resize();
   frameBatch.clear();
+  const batches = [pitchBatch, frameBatch];
+  if (SHOOT.active) {
+    drawShootScene(frameBatch);
+    renderer.frame(shootCameraMVP(aspect), batches);
+    return;
+  }
   if (MATCH.ball) {
     if (MATCH.controlled && MATCH.state === 'play')
       drawControlRing(frameBatch, MATCH.controlled.x, MATCH.controlled.z, performance.now() / 1000);
     for (const p of MATCH.players) drawPlayer(frameBatch, p);
     drawBall(frameBatch, MATCH.ball.x, MATCH.ball.y, MATCH.ball.z, MATCH.ball.spin);
   }
-  renderer.frame(cameraMVP(aspect), [pitchBatch, frameBatch]);
+  if (SCENE.weather === 'rain') batches.push(drawRain(1 / 60));
+  renderer.frame(cameraMVP(aspect), batches);
 }
 
 function demoDrive() {
@@ -43,8 +76,6 @@ function demoDrive() {
   if (!b) return;
   if (b.owner && b.owner.team === 0) {
     const p = b.owner;
-    // find the nearest presser: lay it off only when he is right on top of
-    // the carrier; otherwise run at goal, veering away from him
     let pd = 1e9, presser = null;
     for (const o of MATCH.players) if (o.team === 1) {
       const d = Math.hypot(o.x - p.x, o.z - p.z);
@@ -66,7 +97,9 @@ function loop(ts) {
   rafId = requestAnimationFrame(loop);
   const dt = Math.min(.05, (ts - lastTs) / 1000 || 0);
   lastTs = ts;
-  if (!MATCH.paused) {
+  if (SHOOT.active) {
+    if (!MATCH.paused) updateShoot(dt);
+  } else if (!MATCH.paused) {
     if (DEMO) demoDrive();
     updateMatch(dt);
   }
@@ -79,9 +112,11 @@ function beginRender() {
     const canvas = document.createElement('canvas');
     $('gl-wrap').appendChild(canvas);
     renderer = new Renderer(canvas);
-    pitchBatch = new Batch(); buildPitch(pitchBatch);
     frameBatch = new Batch();
   }
+  pitchBatch = new Batch();
+  buildPitch(pitchBatch, SCENE.stadium, SCENE.weather);
+  renderer.sky = (WEATHERS[SCENE.weather] || WEATHERS.night).sky;
   cancelAnimationFrame(rafId);
   lastTs = 0;
   rafId = requestAnimationFrame(loop);
@@ -91,18 +126,14 @@ const DEMO = params.get('shot') === 'play' || params.get('shot') === 'sim';
 
 function boot() {
   initMenu();
+  wireSay();
   wireMatchEvents();
-  $('btn-pause').onclick = togglePause;
-  $('btn-resume').onclick = togglePause;
-  $('btn-quit').onclick = () => {
-    togglePause();
-    $('screen-match').classList.add('hidden');
-    $('screen-menu').classList.remove('hidden');
-    cancelAnimationFrame(rafId);
-  };
+  wirePauseMenu();
+  wireShootout();
   const shot = params.get('shot');
   if (shot === 'sim') {
     startGameFromMenu();
+    MATCH.htHold = false;
     MATCH.lengthSec = parseInt(params.get('len') || '24', 10);   // real seconds for a full 90 minutes
     MATCH.paused = true;    // the rAF loop only draws; we step by hand
     let simSteps = 0;
@@ -128,8 +159,8 @@ function boot() {
         demoDrive(); updateMatch(1 / 30);
         if (++steps >= 200) {
           clearInterval(warm);
-          // stage a live attacking moment for the shot: home striker on the
-          // ball in the final third, a defender closing, clock in the 2nd half
+          // stage a live attacking moment: home striker on the ball in
+          // the final third, a defender closing, clock in the 2nd half
           MATCH.clockMin = 63.4; MATCH.half = 2; MATCH.score = [1, 0];
           MATCH.scorers = [{ team: 0, name: MATCH.players[9].name, min: 31 }];
           const carrier = MATCH.players[9];
@@ -138,6 +169,7 @@ function boot() {
           const def = MATCH.players[15]; def.x = 30.5; def.z = -2.5;
           const sup = MATCH.players[10]; sup.x = 17; sup.z = 7; sup.moving = true;
           MATCH.activeIdx = 9; MATCH.controlled = carrier;
+          if (MATCH.say) MATCH.say('chance', { p: carrier });
           MATCH.paused = true; drawScene(); refreshHUD();
         }
       }, 0);
