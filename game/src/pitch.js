@@ -122,6 +122,7 @@ function buildSurround(batch, stadium, wth) {
     // roof line
     batch.box(mat4Translate(0, 1.6 + tiers * 1.5 + .6, s * (dist + 3 + tiers * 2.2)), PITCH_L + 40 + far * 2, .5, 7, shade('#0a1424', wth.dim));
   }
+  buildCrowd(batch, stadium, wth, dist, lenD, tiers, far);
   if (stadium.kind === 'canopy') {
     // a curved canopy ring floating over both long stands
     const can = shade('#3d5a68', wth.dim);
@@ -139,6 +140,39 @@ function buildSurround(batch, stadium, wth) {
     const x = sx * (PITCH_L / 2 + 13 + far), z = sz * (PITCH_W / 2 + 15 + far);
     batch.box(mat4Translate(x, 8, z), .5, 16, .5, shade('#26314a', wth.dim));
     batch.box(mat4Translate(x, 16.4, z), 3.4, 1.8, .3, hexColor('#fdfdf4'));
+  }
+}
+
+/* The crowd: thousands of small seated figures speckled over every
+   tier — two rows on the long stands, one behind each goal. Seeded
+   LCG placement, so the crowd is identical on every load. */
+const CROWD_PALETTE = ['#e8e8e8', '#c8102e', '#2456a6', '#f2c230', '#2e8b57',
+  '#151a24', '#e8703a', '#7ab5e8', '#8e44ad', '#d8d3c8', '#b03050', '#3a6ea8'];
+function buildCrowd(batch, stadium, wth, dist, lenD, tiers, far) {
+  let seed = 1234567;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const cols = CROWD_PALETTE.map(c => shade(c, Math.max(.35, wth.dim)));
+  const fan = (x, y, z) => {
+    if (rnd() < .12) return;   // a few empty seats
+    const c = cols[(rnd() * cols.length) | 0];
+    batch.box(mat4Translate(x, y + .39 + rnd() * .05, z), .52, .78, .34, c);
+  };
+  for (const s of [-1, 1]) {
+    for (let r = 0; r < tiers; r++) {
+      const topY = 1.6 + r * 1.5 + .75;
+      // long stands: two rows per tier
+      const frontZ = s * (dist + 3 + r * 2.2) - s * 1.3;
+      const spanL = (PITCH_L + 30 + far * 2) / 2;
+      for (const off of [.45, 1.5]) {
+        const z = frontZ + s * off;
+        for (let x = -spanL; x < spanL; x += .95) fan(x + (rnd() - .5) * .3, topY, z);
+      }
+      // end stands: one row per tier
+      const frontX = s * (lenD + 3 + r * 2.2) - s * 1.3;
+      const spanW = (PITCH_W + 26 + far * 2) / 2;
+      const x = frontX + s * .6;
+      for (let z = -spanW; z < spanW; z += .95) fan(x, topY, z + (rnd() - .5) * .3);
+    }
   }
 }
 

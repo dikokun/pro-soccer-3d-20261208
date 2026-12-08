@@ -22,15 +22,20 @@ let renderer = null, pitchBatch = null, frameBatch = null, rafId = null, lastTs 
 function cameraMVP(aspect) {
   const b = MATCH.ball || { x: 0, z: 0 };
   const bx = Math.max(-34, Math.min(34, b.x)), bz = Math.max(-16, Math.min(16, b.z));
-  const proj = mat4Perspective(0.62, aspect, 0.5, 500);
-  let eye, target;
+  let eye, target, fov;
   if (SCENE.camera === 'dynamic') {
-    eye = [bx * .62, 16, 27]; target = [bx * .9, 0, bz * .45];
+    fov = 0.8;
+    eye = [bx * .62, 20, 31]; target = [bx * .88, 0, bz * .5];
   } else if (SCENE.camera === 'close') {
+    fov = 0.7;
     eye = [bx * .7 - 6, 7.5, 19]; target = [bx + 6, .5, bz * .5];
   } else {
-    eye = [bx * .5, 27, 41]; target = [bx * .8, 0, bz * .3];
+    // broadcast: high and far enough that the near touchline stays in
+    // frame when play hugs it (eye 27 / z 41 / fov .62 cropped it out)
+    fov = 0.92;
+    eye = [bx * .5, 44, 55]; target = [bx * .75, 0, bz * .35];
   }
+  const proj = mat4Perspective(fov, aspect, 0.5, 500);
   return mat4Multiply(proj, mat4LookAt(eye, target, [0, 1, 0]));
 }
 
