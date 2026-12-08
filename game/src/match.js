@@ -171,7 +171,7 @@ function looseBall(dt) {
   const fr = (Math.abs(b.vx) + Math.abs(b.vz) > 15) ? .55 : .35;   // struck balls hold their pace
   b.vx *= Math.pow(fr, dt); b.vz *= Math.pow(fr, dt);
   if (b.y > 0 || b.vy > 0) {
-    b.vy -= 22 * dt; b.y += b.vy * dt;
+    b.vy -= 13 * dt; b.y += b.vy * dt;
     if (b.y <= 0) { b.y = 0; b.vy = Math.abs(b.vy) > 2 ? -b.vy * .45 : 0; }
   }
   b.spin += dt * (Math.abs(b.vx) + Math.abs(b.vz)) * .8;
@@ -217,7 +217,7 @@ function passTo(from, mate, lead) {
 
 function lobTo(from, mate) {
   const d = Math.hypot(mate.x - from.x, mate.z - from.z);
-  kickBall(from, mate.x, mate.z, Math.min(30, 12 + d * .75), 6.5);
+  kickBall(from, mate.x, mate.z, Math.min(30, 12 + d * .75), 8);
   MATCH.lastPasser = from;
   MATCH.ball.intended = mate;
   from.afterPass = 2;
@@ -232,7 +232,13 @@ function shootAt(from, team) {
   const distGoal = Math.hypot(gx - from.x, from.z);
   const power = 24 + Math.random() * 8 + (MATCH.charging ? MATCH.charge * 9 : 0)
     + Math.max(0, 24 - distGoal) * .45;   // close-range finishes bite harder
-  kickBall(from, gx, gz, power, 1 + Math.random() * 2 + (MATCH.charging ? MATCH.charge * 2 : 0));
+  // lift is solved ballistics, not a guess: pick the height the ball
+  // should have when it reaches the line, then derive vy from the
+  // flight time (gravity 13, friction-adjusted average pace)
+  const tFly = distGoal / (power * .78);
+  const targetY = 1.1 + Math.random() * .8;
+  const lift = Math.min(13, (targetY + 6.5 * tFly * tFly) / tFly);
+  kickBall(from, gx, gz, power, lift);
   MATCH.shots[team]++; MATCH.onTarget[team]++;
   MATCH.lastShotTeam = team; MATCH.lastShotAt = MATCH.clockMin;
   MATCH.ball.shotId = (MATCH.ball.shotId || 0) + 1;
@@ -273,6 +279,7 @@ function checkBallEvents() {
     if (!p.keeper || b.owner || p.noCatch > 0) continue;
     if (Math.hypot(p.x - b.x, p.z - b.z) < (Math.abs(b.vx) > 14 ? 1.25 : 1.6) && b.y < 2.2 && Math.abs(b.vx) + Math.abs(b.vz) > 3) {
       b.owner = p; b.vx = b.vz = b.vy = 0;
+      p.diveT = Math.max(p.diveT || 0, .55);   // he lands holding the ball
       p.clearAt = MATCH.clockMin + .04;
       if (MATCH.say && MATCH.clockMin - MATCH.lastShotAt < .12 && MATCH.lastShotTeam !== p.team)
         MATCH.say('save', { p });
@@ -448,21 +455,25 @@ function driveTeam(dt, team, defendingOnly) {
     if (team === 0 && p === MATCH.controlled) continue;
     if (b.owner === p) { aiCarry(p, dt); continue; }
     if (b.owner && b.owner.team !== team) {
-      // press: two nearest chase, the rest hold a shifted shape
+      // press: the two nearest chase the carrier (a third joins when
+      // the tactic is aggressive), the rest hold a shifted shape
       const sorted = mates.filter(m => !m.keeper).slice().sort((a, c) =>
         Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z));
       const rank = sorted.indexOf(p);
-      if (rank === 0 || (rank === 1 && tac.press > .65)) {
-        // pressing comes in waves: after ~3.5 s of chasing he checks his run
+      if (rank === 0 || rank === 1 || (rank === 2 && tac.press > .65)) {
+        // pressing waves are long now: 6 s of chase, 1 s to reset —
+        // and the chaser bursts the last few metres instead of
+        // jogging alongside at the carrier's own speed
         p.pressT = (p.pressT || 0) + dt;
-        if (p.pressT > 3.5) { p.pressT = -2; }
-        if (p.pressT >= 0) movePlayer(p, b.owner.x, b.owner.z, dt, .95);
+        if (p.pressT > 6) { p.pressT = -1; }
+        const dCarrier = Math.hypot(p.x - b.owner.x, p.z - b.owner.z);
+        if (p.pressT >= 0) movePlayer(p, b.owner.x, b.owner.z, dt, dCarrier < 5 ? 1.12 : .98);
         else movePlayer(p, p.homeX, p.homeZ, dt, .6);
-        if (Math.hypot(p.x - b.owner.x, p.z - b.owner.z) < 1.3 && p.cool <= 0 && !(b.owner.protect > 0)) {
-          p.cool = .3;
-          if (Math.random() < (team === 1 ? MATCH.diff.tackle : .32)) { b.owner.cool = .9; b.owner = null;
+        if (dCarrier < 1.45 && p.cool <= 0 && !(b.owner.protect > 0)) {
+          p.cool = .35;
+          if (Math.random() < (team === 1 ? MATCH.diff.tackle + .15 : .42)) { b.owner.cool = .9; b.owner = null;
             b.vx = (p.team === 0 ? 1 : -1) * (2 + Math.random() * 2); b.vz = (Math.random() - .5) * 3; }
-          else p.cool = 1.6;
+          else p.cool = .7;
         }
       } else {
         movePlayer(p, p.homeX + (b.x - p.homeX) * .12 - (team === 0 ? 5 : -5), p.homeZ + (b.z - p.homeZ) * .32, dt, .6);
@@ -511,6 +522,7 @@ function keepers(dt) {
   const b = MATCH.ball;
   for (const p of MATCH.players) {
     if (!p.keeper) continue;
+    p.diveT = Math.max(0, (p.diveT || 0) - dt);
     if (b.owner === p) {
       // hold, then launch upfield
       if (p.clearAt && MATCH.clockMin >= p.clearAt) {
@@ -535,6 +547,15 @@ function keepers(dt) {
         effort = 1;
       }
     }
+    // claim a slow loose ball in his area when he is closest to it —
+    // a keeper who watches a loose ball roll past him is not a keeper
+    let claim = false;
+    if (!b.owner && Math.abs(b.vx) + Math.abs(b.vz) < 9 && Math.abs(b.x - gx) < 12 && Math.abs(b.z) < 13) {
+      claim = true;
+      for (const q of MATCH.players) {
+        if (q !== p && Math.hypot(q.x - b.x, q.z - b.z) < Math.hypot(p.x - b.x, p.z - b.z)) { claim = false; break; }
+      }
+    }
     const incoming = Math.abs(b.x - gx) < 16 && Math.abs(b.vx) > 6;
     // shot tracking: a loose ball flying at this goal is read live —
     // every frame the keeper projects where it crosses the line and
@@ -543,7 +564,7 @@ function keepers(dt) {
     // stand frozen for the whole approach); the error decays as the
     // ball closes in, so he visibly homes onto its true path.
     const toward = !b.owner && ((gx > 0 && b.vx > 6) || (gx < 0 && b.vx < -6));
-    if (toward) {
+    if (!claim && toward) {
       const tLine = (gx - b.x) / b.vx;
       if (tLine > 0 && tLine < 0.85) {
         if (p.diveFor !== b.shotId) {
@@ -555,10 +576,14 @@ function keepers(dt) {
         }
         const zAt = b.z + b.vz * tLine;
         tz = Math.max(-3.3, Math.min(3.3, zAt + (p.diveErr || 0)));
+        p.diveT = .5; p.diveLean = tz >= p.z ? 1 : -1;   // the body follows the dive (players.js)
         effort = Math.min(1.12, 3.9 / p.speed);   // a dive covers ~3.9 units/s, whoever the keeper is
       }
-    } else if (incoming) effort = 1;
+    } else if (!claim && incoming) effort = 1;
     p.reactT = Math.max(0, (p.reactT || 0) - dt);
-    if (p.reactT <= 0) movePlayer(p, gx + (p.team === 0 ? stepOut : -stepOut), tz, dt, effort);
+    if (p.reactT <= 0) {
+      if (claim) movePlayer(p, b.x, b.z, dt, 1.05);
+      else movePlayer(p, gx + (p.team === 0 ? stepOut : -stepOut), tz, dt, effort);
+    }
   }
 }

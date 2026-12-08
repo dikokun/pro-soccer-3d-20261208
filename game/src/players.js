@@ -17,8 +17,13 @@ const HAIR = ['#191410', '#2d1d0e', '#4a2f16', '#0c0c0c', '#6b4a2a'];
 
 /* p: {x, z, face (rad), run (0..1 phase), kit {main, trim, shorts}, skin, hair, keeper} */
 function drawPlayer(batch, p) {
-  const base = mat4Multiply(mat4Translate(p.x, 0, p.z),
-    mat4Multiply(mat4RotateY(p.face), mat4Scale(1.35, 1.35, 1.35)));
+  // a diving keeper tips his whole body toward the dive side and
+  // lifts off the ground — the slide alone read as not even trying
+  const diveAmt = p.keeper ? Math.min(1, (p.diveT || 0) / .3) : 0;
+  let base = mat4Translate(p.x, diveAmt * .3, p.z);
+  if (diveAmt > 0) base = mat4Multiply(base, mat4RotateX((p.diveLean || 1) * .8 * diveAmt));
+  base = mat4Multiply(base, mat4Multiply(mat4RotateY(p.face), mat4Scale(1.35, 1.35, 1.35)));
+  const diveSide = (p.diveLean || 1) * (Math.cos(p.face) >= 0 ? 1 : -1);
   const skin = hexColor(p.skin), hair = hexColor(p.hair);
   const main = hexColor(p.keeper ? '#ffd21f' : p.kit.main);
   const trim = hexColor(p.kit.trim), shorts = hexColor(p.keeper ? '#22252a' : p.kit.shorts);
@@ -27,7 +32,7 @@ function drawPlayer(batch, p) {
   // ground shadow
   batch.disc(mat4Translate(p.x, 0.015, p.z), .52, 0, hexColor('#14532d'));
 
-  const swing = Math.sin(p.run * Math.PI * 2) * (p.moving ? .55 : .06);
+  const swing = Math.sin(p.run * Math.PI * 2) * (p.moving ? .55 : .06) * (1 - diveAmt * .7);
   const bob = Math.abs(Math.sin(p.run * Math.PI * 2)) * (p.moving ? .06 : 0) + Math.sin(p.run * Math.PI * 2 + 1) * .008;
 
   for (const s of [-1, 1]) {
@@ -40,8 +45,12 @@ function drawPlayer(batch, p) {
     const shin = mat4Multiply(hip, mat4Multiply(mat4Translate(0, -.3, 0), mat4RotateZ(-Math.max(0, -legSwing) * .8)));
     batch.box(mat4Multiply(shin, mat4Translate(0, -.18, 0)), .11, .4, .12, sock); // sock
     batch.box(mat4Multiply(shin, mat4Translate(.03, -.4, 0)), .2, .07, .11, hexColor('#14161a')); // boot
-    // arm swings against the same-side leg
-    const sh = mat4Multiply(base, mat4Multiply(mat4Translate(0, 1.38 + bob, s * .3), mat4RotateZ(-legSwing * .6)));
+    // arm swings against the same-side leg — except a diving keeper,
+    // whose arms reach up and out toward the ball instead
+    let sh = mat4Multiply(base, mat4Translate(0, 1.38 + bob, s * .3));
+    if (diveAmt > 0)
+      sh = mat4Multiply(sh, mat4RotateX(-s * (s === diveSide ? 2.05 : 1.15) * diveAmt));
+    sh = mat4Multiply(sh, mat4RotateZ(-legSwing * .6));
     batch.box(mat4Multiply(sh, mat4Translate(0, -.16, 0)), .09, .3, .1, main);
     batch.box(mat4Multiply(sh, mat4Translate(0, -.42, 0)), .08, .26, .09, skin);
   }
