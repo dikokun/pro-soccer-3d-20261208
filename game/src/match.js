@@ -175,16 +175,39 @@ function looseBall(dt) {
     if (b.y <= 0) { b.y = 0; b.vy = Math.abs(b.vy) > 2 ? -b.vy * .45 : 0; }
   }
   b.spin += dt * (Math.abs(b.vx) + Math.abs(b.vz)) * .8;
-  // pickup: first player to touch a slow loose ball owns it
-  if (Math.abs(b.vx) + Math.abs(b.vz) < 9) {
-    for (const p of MATCH.players) {
-      if (p.cool > 0) continue;
-      if (Math.hypot(p.x - b.x, p.z - b.z) < 1.15 && b.y < 1) {
-        b.owner = p;
-        p.protect = (b.lastTouch && b.lastTouch.team === p.team) ? 1.6 : 1.2;
+  // trapping and blocking: a ball that reaches a player's body does
+  // NOT pass through him. Passes and clearances are trapped at any
+  // pace (the intended receiver gets the biggest touch); a rocket
+  // (speed >= 26) is too hot to trap for an outfielder — he blocks
+  // it and the ball deflects loose. Only keepers catch rockets.
+  const spd = Math.abs(b.vx) + Math.abs(b.vz);
+  for (const p of MATCH.players) {
+    if (p.cool > 0 || p.keeper) continue;
+    const d = Math.hypot(p.x - b.x, p.z - b.z);
+    // the intended receiver traps at any pace — a firm pass to feet sticks
+    if (b.intended === p && d < 1.3 && b.y < 1.6) {
+      b.owner = p;
+      p.protect = 1.4;
+      b.intended = null;
+      b.vx = b.vz = 0; break;
+    }
+    if (spd >= 26) {
+      if (d < .7 && b.y < 1.8) {
+        const ang = Math.atan2(b.vz, b.vx) + (Math.random() - .5) * 1.5;
+        const ns = spd * (.3 + Math.random() * .15);
+        b.vx = Math.cos(ang) * ns; b.vz = Math.sin(ang) * ns;
+        b.vy = Math.abs(b.vy) * .4 + 1;
         b.intended = null;
-        b.vx = b.vz = 0; break;
+        if (MATCH.say && Math.random() < .4) MATCH.say('chance', { p });
+        break;
       }
+      continue;
+    }
+    if (d < .95 && b.y < 1.6) {
+      b.owner = p;
+      p.protect = (b.lastTouch && b.lastTouch.team === p.team) ? 1.6 : 1.2;
+      b.intended = null;
+      b.vx = b.vz = 0; break;
     }
   }
 }
@@ -277,7 +300,8 @@ function checkBallEvents() {
   // keeper catch (a keeper never re-catches his own clearance)
   for (const p of MATCH.players) {
     if (!p.keeper || b.owner || p.noCatch > 0) continue;
-    if (Math.hypot(p.x - b.x, p.z - b.z) < (Math.abs(b.vx) > 14 ? 1.25 : 1.6) && b.y < 2.2 && Math.abs(b.vx) + Math.abs(b.vz) > 3) {
+    const kd = Math.hypot(p.x - b.x, p.z - b.z);
+    if (kd < (Math.abs(b.vx) > 14 ? 1.25 : 1.6) && b.y < 2.2 && (Math.abs(b.vx) + Math.abs(b.vz) > 3 || kd < .8)) {
       b.owner = p; b.vx = b.vz = b.vy = 0;
       p.diveT = Math.max(p.diveT || 0, .55);   // he lands holding the ball
       p.clearAt = MATCH.clockMin + .04;
