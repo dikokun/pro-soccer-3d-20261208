@@ -118,7 +118,7 @@ function movePlayer(p, tx, tz, dt, effort) {
     const step = Math.min(dist, top * dt);
     p.x += (dx / dist) * step; p.z += (dz / dist) * step;
     p.face = Math.atan2(-dz, dx);
-    p.run += dt * (4 + top * 1.6); p.moving = true;
+    p.run += dt * (0.6 + top * .43); p.moving = true;   // ~2.8 strides/s at full pace
   } else p.moving = false;
   p.x = Math.max(-PITCH_L / 2 - 2, Math.min(PITCH_L / 2 + 2, p.x));
   p.z = Math.max(-PITCH_W / 2 - 1, Math.min(PITCH_W / 2 + 1, p.z));

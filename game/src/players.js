@@ -7,6 +7,11 @@ function mat4RotateX(a) {
   return [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1];
 }
 
+function mat4RotateZ(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1];
+}
+
 const SKIN_TONES = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
 const HAIR = ['#191410', '#2d1d0e', '#4a2f16', '#0c0c0c', '#6b4a2a'];
 
@@ -26,14 +31,17 @@ function drawPlayer(batch, p) {
   const bob = Math.abs(Math.sin(p.run * Math.PI * 2)) * (p.moving ? .06 : 0) + Math.sin(p.run * Math.PI * 2 + 1) * .008;
 
   for (const s of [-1, 1]) {
+    // legs swing front-to-back: the pivot is the Z axis (the figure runs
+    // toward +X), the two legs in opposite phases, knee bending as the
+    // leg trails behind
     const legSwing = s * swing;
-    const hip = mat4Multiply(base, mat4Multiply(mat4Translate(0, .86 + bob, s * .12), mat4RotateX(legSwing)));
+    const hip = mat4Multiply(base, mat4Multiply(mat4Translate(0, .86 + bob, s * .12), mat4RotateZ(legSwing)));
     batch.box(hip, .13, .34, .15, shorts);                                     // thigh (shorts)
-    const shin = mat4Multiply(hip, mat4Multiply(mat4Translate(0, -.3, 0), mat4RotateX(-Math.max(0, legSwing) * .7)));
+    const shin = mat4Multiply(hip, mat4Multiply(mat4Translate(0, -.3, 0), mat4RotateZ(-Math.max(0, -legSwing) * .8)));
     batch.box(mat4Multiply(shin, mat4Translate(0, -.18, 0)), .11, .4, .12, sock); // sock
     batch.box(mat4Multiply(shin, mat4Translate(.03, -.4, 0)), .2, .07, .11, hexColor('#14161a')); // boot
-    // arm
-    const sh = mat4Multiply(base, mat4Multiply(mat4Translate(0, 1.38 + bob, s * .3), mat4RotateX(-legSwing * .7)));
+    // arm swings against the same-side leg
+    const sh = mat4Multiply(base, mat4Multiply(mat4Translate(0, 1.38 + bob, s * .3), mat4RotateZ(-legSwing * .6)));
     batch.box(mat4Multiply(sh, mat4Translate(0, -.16, 0)), .09, .3, .1, main);
     batch.box(mat4Multiply(sh, mat4Translate(0, -.42, 0)), .08, .26, .09, skin);
   }
