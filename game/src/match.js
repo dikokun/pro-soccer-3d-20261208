@@ -168,7 +168,8 @@ function movePlayer(p, tx, tz, dt, effort) {
 function looseBall(dt) {
   const b = MATCH.ball;
   b.x += b.vx * dt; b.z += b.vz * dt;
-  b.vx *= Math.pow(.35, dt); b.vz *= Math.pow(.35, dt);
+  const fr = (Math.abs(b.vx) + Math.abs(b.vz) > 15) ? .55 : .35;   // struck balls hold their pace
+  b.vx *= Math.pow(fr, dt); b.vz *= Math.pow(fr, dt);
   if (b.y > 0 || b.vy > 0) {
     b.vy -= 22 * dt; b.y += b.vy * dt;
     if (b.y <= 0) { b.y = 0; b.vy = Math.abs(b.vy) > 2 ? -b.vy * .45 : 0; }
@@ -228,11 +229,14 @@ function shootAt(from, team) {
   const keeper = MATCH.players.find(p => p.keeper && p.team !== team);
   const side = keeper && keeper.z >= MATCH.ball.z ? -1 : 1;
   const gz = side * (2.3 + Math.random() * 1.1);
-  const power = 24 + Math.random() * 8 + (MATCH.charging ? MATCH.charge * 9 : 0);
+  const distGoal = Math.hypot(gx - from.x, from.z);
+  const power = 24 + Math.random() * 8 + (MATCH.charging ? MATCH.charge * 9 : 0)
+    + Math.max(0, 24 - distGoal) * .45;   // close-range finishes bite harder
   kickBall(from, gx, gz, power, 1 + Math.random() * 2 + (MATCH.charging ? MATCH.charge * 2 : 0));
   MATCH.shots[team]++; MATCH.onTarget[team]++;
   MATCH.lastShotTeam = team; MATCH.lastShotAt = MATCH.clockMin;
   MATCH.ball.shotId = (MATCH.ball.shotId || 0) + 1;
+  MATCH.ball.shotPower = power;
   if (MATCH.say && Math.random() < .5) MATCH.say('chance', { p: from });
 }
 
@@ -267,7 +271,7 @@ function checkBallEvents() {
   // keeper catch (a keeper never re-catches his own clearance)
   for (const p of MATCH.players) {
     if (!p.keeper || b.owner || p.noCatch > 0) continue;
-    if (Math.hypot(p.x - b.x, p.z - b.z) < (Math.abs(b.vx) > 14 ? 1.8 : 1.6) && b.y < 2.2 && Math.abs(b.vx) + Math.abs(b.vz) > 3) {
+    if (Math.hypot(p.x - b.x, p.z - b.z) < (Math.abs(b.vx) > 14 ? 1.35 : 1.6) && b.y < 2.2 && Math.abs(b.vx) + Math.abs(b.vz) > 3) {
       b.owner = p; b.vx = b.vz = b.vy = 0;
       p.clearAt = MATCH.clockMin + .04;
       if (MATCH.say && MATCH.clockMin - MATCH.lastShotAt < .12 && MATCH.lastShotTeam !== p.team)
@@ -531,14 +535,15 @@ function keepers(dt) {
     const toward = !b.owner && ((gx > 0 && b.vx > 6) || (gx < 0 && b.vx < -6));
     if (toward) {
       const tLine = (gx - b.x) / b.vx;
-      if (tLine > 0 && tLine < 1.15) {
+      if (tLine > 0 && tLine < 0.85) {
         if (p.diveFor !== b.shotId) {
           p.diveFor = b.shotId;
           const zAt = b.z + b.vz * tLine;
-          p.diveZ = Math.max(-3.3, Math.min(3.3, zAt + (Math.random() - .5) * 2.2));
+          const errSpread = 5.0 + Math.max(0, (b.shotPower || 28) - 30) * .18;
+          p.diveZ = Math.max(-3.3, Math.min(3.3, zAt + (Math.random() - .5) * errSpread));
         }
         tz = p.diveZ;
-        effort = Math.min(1.12, 4.6 / p.speed);   // a dive covers ~4.6 units/s, whoever the keeper is
+        effort = Math.min(1.12, 4.5 / p.speed);   // a dive covers ~4.5 units/s, whoever the keeper is
       }
     } else if (incoming) effort = 1;
     if (p.reactT <= 0) movePlayer(p, gx + (p.team === 0 ? 1.2 : -1.2), tz, dt, effort);

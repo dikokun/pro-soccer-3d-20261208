@@ -121,9 +121,9 @@ const WEATHERS = {
 };
 
 const DIFFICULTIES = {
-  rookie: { aiSpeed: .93, tackle: .24, shootRange: 21, keeperReact: .34 },
-  pro:    { aiSpeed: 1.0, tackle: .32, shootRange: 26, keeperReact: .22 },
-  legend: { aiSpeed: 1.07, tackle: .42, shootRange: 31, keeperReact: .13 },
+  rookie: { aiSpeed: .93, tackle: .24, shootRange: 19, keeperReact: .34 },
+  pro:    { aiSpeed: 1.0, tackle: .32, shootRange: 22, keeperReact: .22 },
+  legend: { aiSpeed: 1.07, tackle: .42, shootRange: 27, keeperReact: .13 },
 };
 
 const CAMERAS = ['tv', 'dynamic', 'close'];
