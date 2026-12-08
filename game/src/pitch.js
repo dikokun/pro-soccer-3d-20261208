@@ -16,11 +16,16 @@ function buildPitch(batch, stadiumIdx = 0, weatherKey = 'night') {
   const grassA = hexColor(wth.grassA), grassB = hexColor(wth.grassB);
   const apron = shade(wth.grassB, .72), lineC = hexColor('#f4f7f2');
 
-  // mowing stripes along the length
-  const bands = 14, bandW = (PITCH_L + 16) / bands;
+  // mowing stripes along the length — at the track stadium they must
+  // stop at the track's inner edge: running them past it left green
+  // slab ends lying over the red track all around the pitch
+  const isTrack = stadium.kind === 'track';
+  const extL = isTrack ? (PITCH_L / 2 + 5.45) * 2 : PITCH_L + 16;
+  const extW = isTrack ? (PITCH_W / 2 + 5.45) * 2 : PITCH_W + 16;
+  const bands = 14, bandW = extL / bands;
   for (let i = 0; i < bands; i++) {
-    const x = -((PITCH_L + 16) / 2) + bandW * (i + .5);
-    batch.box(mat4Translate(x, -0.06, 0), bandW + .02, 0.12, PITCH_W + 16, i % 2 ? grassA : grassB);
+    const x = -(extL / 2) + bandW * (i + .5);
+    batch.box(mat4Translate(x, -0.08, 0), bandW + .02, 0.12, extW, i % 2 ? grassA : grassB);
   }
   // apron frame beyond the stripes
   batch.box(mat4Translate(0, -0.09, (PITCH_W + 16) / 2 + 3), PITCH_L + 40, 0.1, 6, apron);
