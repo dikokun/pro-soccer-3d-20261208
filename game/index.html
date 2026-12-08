@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PRO SOCCER 3D — CONSOLE EDITION</title>
+<link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+<div id="app">
+
+  <!-- ======================= MAIN MENU / TEAM SELECT ======================= -->
+  <section id="screen-menu" class="screen">
+    <div class="menu-bg"></div>
+    <header class="brand">
+      <div class="brand-mark">PS3D</div>
+      <div class="brand-text">
+        <h1>PRO SOCCER <span>3D</span></h1>
+        <p>CONSOLE EDITION &mdash; WORLD CLUB &amp; NATIONS CUP</p>
+      </div>
+      <div class="brand-live"><span class="dot"></span>LIVE BUILD 2026</div>
+    </header>
+
+    <div class="select-wrap">
+      <div class="side-panel" id="panel-home">
+        <div class="side-head home-head">HOME TEAM</div>
+        <div class="tabs">
+          <button class="tab active" data-side="home" data-kind="club">CLUBS</button>
+          <button class="tab" data-side="home" data-kind="nation">NATIONS</button>
+        </div>
+        <div class="team-grid" id="grid-home"></div>
+        <div class="team-card" id="card-home">
+          <div class="card-shirt" id="shirt-home"></div>
+          <div class="card-info">
+            <div class="card-name" id="name-home">—</div>
+            <div class="card-stars" id="stars-home">★★★★★</div>
+            <div class="card-ratings" id="ratings-home"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="versus">
+        <div class="vs-badge">VS</div>
+        <div class="setup-block">
+          <div class="setup-label">FORMATION</div>
+          <div class="chip-row" id="formation-row"></div>
+        </div>
+        <div class="setup-block">
+          <div class="setup-label">TACTIC</div>
+          <div class="chip-row" id="tactic-row"></div>
+        </div>
+        <div class="setup-block">
+          <div class="setup-label">MATCH LENGTH</div>
+          <div class="chip-row" id="length-row"></div>
+        </div>
+        <button id="btn-kickoff">KICK OFF &#9654;</button>
+        <div class="controls-hint">
+          MOVE <b>WASD / Arrows</b> &middot; SPRINT <b>Shift</b> &middot; PASS <b>J</b> &middot;
+          THROUGH <b>K</b> &middot; SHOOT <b>L</b> &middot; SWITCH <b>Q</b> &middot; TACKLE <b>J</b>
+        </div>
+      </div>
+
+      <div class="side-panel" id="panel-away">
+        <div class="side-head away-head">AWAY TEAM</div>
+        <div class="tabs">
+          <button class="tab active" data-side="away" data-kind="club">CLUBS</button>
+          <button class="tab" data-side="away" data-kind="nation">NATIONS</button>
+        </div>
+        <div class="team-grid" id="grid-away"></div>
+        <div class="team-card" id="card-away">
+          <div class="card-shirt" id="shirt-away"></div>
+          <div class="card-info">
+            <div class="card-name" id="name-away">—</div>
+            <div class="card-stars" id="stars-away">★★★★★</div>
+            <div class="card-ratings" id="ratings-away"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="menu-foot">
+      <span>22 PLAYERS &middot; LIVE AI &middot; STAMINA &amp; PRESSING</span>
+      <span class="foot-right">KEYBOARD + MOUSE READY</span>
+    </footer>
+  </section>
+
+  <!-- ======================= MATCH ======================= -->
+  <section id="screen-match" class="screen hidden">
+    <div id="gl-wrap"></div>
+
+    <div id="hud">
+      <div class="scoreboard">
+        <div class="sb-team"><span class="sb-chip" id="sb-home-chip"></span><span id="sb-home-code">HOM</span></div>
+        <div class="sb-score"><span id="sb-home-score">0</span><span class="sb-dash">-</span><span id="sb-away-score">0</span></div>
+        <div class="sb-team"><span id="sb-away-code">AWY</span><span class="sb-chip" id="sb-away-chip"></span></div>
+        <div class="sb-clock"><span id="sb-half">1ST</span><span id="sb-clock">00:00</span></div>
+      </div>
+
+      <div id="banner" class="hidden">
+        <div id="banner-title">GOAL!</div>
+        <div id="banner-sub"></div>
+      </div>
+
+      <div id="player-tag">
+        <div id="tag-name">—</div>
+        <div class="tag-bar"><div id="tag-stamina"></div></div>
+        <div class="tag-bar power hidden" id="tag-power-wrap"><div id="tag-power"></div></div>
+      </div>
+
+      <div id="match-hint">J PASS &middot; K THROUGH &middot; L SHOOT &middot; SHIFT SPRINT</div>
+      <button id="btn-pause">II</button>
+    </div>
+
+    <div id="pause-menu" class="hidden">
+      <div class="pause-card">
+        <h2>PAUSED</h2>
+        <button id="btn-resume">RESUME</button>
+        <button id="btn-quit">QUIT TO MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= FULL TIME ======================= -->
+  <section id="screen-result" class="screen hidden">
+    <div class="result-bg"></div>
+    <div class="result-card">
+      <div class="result-kicker" id="result-kicker">FULL TIME</div>
+      <div class="result-teams">
+        <div class="result-team"><span class="sb-chip big" id="rs-home-chip"></span><span id="rs-home-name">HOME</span></div>
+        <div class="result-score"><span id="rs-home-score">0</span> - <span id="rs-away-score">0</span></div>
+        <div class="result-team"><span id="rs-away-name">AWAY</span><span class="sb-chip big" id="rs-away-chip"></span></div>
+      </div>
+      <div class="result-verdict" id="result-verdict">—</div>
+      <ul class="scorer-list" id="scorer-list"></ul>
+      <div class="result-stats" id="result-stats"></div>
+      <button id="btn-again">PLAY AGAIN</button>
+      <button id="btn-menu" class="ghost">MAIN MENU</button>
+    </div>
+  </section>
+
+</div>
+<script src="src/gl.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/teams.js"></script>
+<script src="src/pitch.js"></script>
+<script src="src/players.js"></script>
+<script src="src/match.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
