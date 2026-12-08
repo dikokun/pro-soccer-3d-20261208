@@ -232,6 +232,7 @@ function shootAt(from, team) {
   kickBall(from, gx, gz, power, 1 + Math.random() * 2 + (MATCH.charging ? MATCH.charge * 2 : 0));
   MATCH.shots[team]++; MATCH.onTarget[team]++;
   MATCH.lastShotTeam = team; MATCH.lastShotAt = MATCH.clockMin;
+  MATCH.ball.shotId = (MATCH.ball.shotId || 0) + 1;
   if (MATCH.say && Math.random() < .5) MATCH.say('chance', { p: from });
 }
 
@@ -266,7 +267,7 @@ function checkBallEvents() {
   // keeper catch (a keeper never re-catches his own clearance)
   for (const p of MATCH.players) {
     if (!p.keeper || b.owner || p.noCatch > 0) continue;
-    if (Math.hypot(p.x - b.x, p.z - b.z) < 1.6 && b.y < 2.2 && Math.abs(b.vx) + Math.abs(b.vz) > 3) {
+    if (Math.hypot(p.x - b.x, p.z - b.z) < (Math.abs(b.vx) > 14 ? 1.8 : 1.6) && b.y < 2.2 && Math.abs(b.vx) + Math.abs(b.vz) > 3) {
       b.owner = p; b.vx = b.vz = b.vy = 0;
       p.clearAt = MATCH.clockMin + .04;
       if (MATCH.say && MATCH.clockMin - MATCH.lastShotAt < .12 && MATCH.lastShotTeam !== p.team)
@@ -517,11 +518,29 @@ function keepers(dt) {
       continue;
     }
     const gx = (p.team === 0 ? -1 : 1) * (PITCH_L / 2);
-    const tz = Math.max(-6.5, Math.min(6.5, b.z * .45));
+    let tz = Math.max(-6.5, Math.min(6.5, b.z * .45));
+    let effort = .7;
     const incoming = Math.abs(b.x - gx) < 16 && Math.abs(b.vx) > 6;
     if (incoming && Math.abs(b.vx) > 18)
       p.reactT = Math.max(p.reactT || 0, p.team === 1 ? MATCH.diff.keeperReact : .22);
     p.reactT = Math.max(0, (p.reactT || 0) - dt);
-    if (p.reactT <= 0) movePlayer(p, gx + (p.team === 0 ? 1.2 : -1.2), tz, dt, incoming ? 1 : .7);
+    // shot tracking: a loose ball flying at this goal gets read early —
+    // project where it crosses the line and dive for that spot instead
+    // of trailing the ball's current z at half strength. The read is
+    // made once per shot and carries error, like a real keeper's.
+    const toward = !b.owner && ((gx > 0 && b.vx > 6) || (gx < 0 && b.vx < -6));
+    if (toward) {
+      const tLine = (gx - b.x) / b.vx;
+      if (tLine > 0 && tLine < 1.15) {
+        if (p.diveFor !== b.shotId) {
+          p.diveFor = b.shotId;
+          const zAt = b.z + b.vz * tLine;
+          p.diveZ = Math.max(-3.3, Math.min(3.3, zAt + (Math.random() - .5) * 2.2));
+        }
+        tz = p.diveZ;
+        effort = Math.min(1.12, 4.6 / p.speed);   // a dive covers ~4.6 units/s, whoever the keeper is
+      }
+    } else if (incoming) effort = 1;
+    if (p.reactT <= 0) movePlayer(p, gx + (p.team === 0 ? 1.2 : -1.2), tz, dt, effort);
   }
 }
